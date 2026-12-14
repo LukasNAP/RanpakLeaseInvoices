@@ -1,0 +1,201 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ranpak | Lease invoices</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#173346;font:15px/1.5 "Segoe UI",sans-serif}header{background:#102f42;color:white}nav,main{width:min(1150px,94%);margin:auto}nav,.bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}nav{height:74px}nav strong{font-size:21px;letter-spacing:-.6px}nav b{color:#74dfc7;margin-right:8px}nav span{margin-left:auto;color:#a3efdc}main{padding:38px 0}h1{font-size:34px;letter-spacing:-1px;margin:0}h2{font-size:19px;margin:0 0 12px}p{color:#516777;margin:5px 0 20px}section{background:white;border:1px solid #d8e1e5;padding:24px;border-radius:14px;margin:18px 0;overflow:auto}button,input{font:inherit;border:1px solid #bfced6;border-radius:7px;padding:9px 13px;background:white;color:#173346}button{cursor:pointer;font-weight:600}button:hover{background:#dbf2ee}button.primary{background:#006858;color:white;border-color:#006858}button.primary:hover{background:#004c41}button:disabled{opacity:.5;cursor:default}#drop{text-align:center;padding:48px 12px;border:2px dashed #94b6b8;background:#f5fbfa;border-radius:10px}#drop.over{background:#daf6ec}table{border-collapse:collapse;width:100%;white-space:nowrap;font-variant-numeric:tabular-nums}th,td{padding:10px 8px;text-align:left;border-bottom:1px solid #e3eaed}th{font-size:12px;text-transform:uppercase;color:#476474;background:#f3f6f7}td input{width:95px;padding:6px}td:last-child input{width:140px}input:invalid{border-color:#bb8432}#error:not(:empty){padding:14px;background:#fff1d9;color:#793e04;border-radius:8px}small{font-weight:700;color:#007464;letter-spacing:1px}#stats{margin-left:auto;font-size:18px}summary{cursor:pointer;font-weight:600}details{margin:14px 0}label{display:block;margin:12px 0}pre{font-size:13px;overflow:auto}footer{color:#526c79}nav button{background:transparent;color:white;border-color:#517183}nav button:hover{background:#25526b}
+[hidden]{display:none!important}
+nav,main{width:min(1360px,95%)}
+#tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:18px 0}
+#tiles button{text-align:left;border-top:4px solid var(--ink);color:var(--ink);padding:13px 16px}
+#tiles b{display:block;font-size:28px;line-height:1.3}
+#tiles button[aria-pressed=true]{background:var(--tint);box-shadow:0 0 0 1px var(--ink)}
+[data-kind=automatic]{--ink:#006858;--tint:#e2f6ef}
+[data-kind=suggested]{--ink:#885004;--tint:#fff3d7}
+[data-kind=manual]{--ink:#a03139;--tint:#ffeaeb}
+[data-kind=all]{--ink:#264d6a;--tint:#ebf3fc}
+.tag{display:block;background:var(--tint);color:var(--ink);font-weight:600;width:fit-content;border-radius:5px;padding:3px 8px;margin-bottom:6px}
+progress{width:100%;accent-color:#007464;height:12px}
+#search{flex:1;min-width:210px}
+#grid{max-height:62vh;margin-top:14px}
+#grid th{position:sticky;top:0;z-index:1}
+#grid td:nth-child(4){white-space:normal;min-width:235px;max-width:330px}
+#orders>details{border:1px solid #d8e1e5;border-radius:9px;padding:14px;overflow:auto}
+#orders summary{white-space:normal}
+#orders p{margin:10px 0}
+#history input{margin-bottom:12px}
+@media(max-width:640px){section{padding:14px}nav{height:auto;padding:12px 0}h1{font-size:26px}#drop{padding:20px 8px}}
+</style>
+<header><nav><strong><b>▰</b>Ranpak</strong>Lease invoices<span>● Local preview</span><button id="past">History</button></nav></header>
+<main><div class="bar"><h1>Invoice review</h1><strong id="stats"></strong><button id="reset" hidden>New batch</button></div>
+<p>Local preview only. Verify costs, selling price and overrides before use. No orders are sent.</p>
+{% if warning %}<div role="alert" style="background:#fff1d9;color:#793e04;padding:14px;border-radius:8px">{{warning}} Close the server and use Start-Ranpak.bat to restore verification.</div>{% endif %}
+<div id="error" role="alert"></div>
+<section id="start"><h2>Customer lookup</h2>
+<label><input type="radio" name="mode" value="csv" checked> Verified lookup CSV <input type="file" id="lookup" accept=".csv"></label>
+<label><input type="radio" name="mode" value="sql"> Read the billing database using my Windows account</label>
+<label id="dateBox" hidden>Last eligible billing date <input type="date" id="cutoff"> <span>Single company only. Use one billing period per batch. Enter the period end to check current assignments.</span></label>
+<label><input type="radio" name="mode" value="manual"> Manual review only</label>
+<p>Use an approved source for the selected company. The database option reads matching machine records on import, preview and finalization. No orders are sent.</p>
+<div id="drop"><small>01 &nbsp; / &nbsp; IMPORT</small><h2>Drop Excel backups and matching PDFs here</h2><p>Select the whole batch together. Include the invoice number in each PDF filename.</p>
+<input type="file" id="files" accept=".xlsx,.pdf" multiple hidden><button class="primary" id="pick">Choose files</button> <button id="demo">Try branch review demo</button></div></section>
+<section id="invoices" hidden><small>01 &nbsp; / &nbsp; IMPORT</small><h2>Invoice totals</h2><div id="summary"></div></section>
+<section id="assign" hidden><small>02 &nbsp; / &nbsp; REVIEW</small><h2 id="matchCount"></h2><p id="source"></p>
+<p>Verify each suggestion before approving. Earlier billing can differ from this period. For returned machines, confirm the last stocking branch. Blank warehouse and FOB use system defaults if available. Customer PO is optional.</p>
+<div id="tiles" aria-label="Filter by assignment type">
+<button data-kind="all" aria-pressed="true">All machines<b id="nall"></b></button>
+<button data-kind="automatic" aria-pressed="false">Automatic<b id="nautomatic"></b></button>
+<button data-kind="suggested" aria-pressed="false">Suggested<b id="nsuggested"></b></button>
+<button data-kind="manual" aria-pressed="false">Manual exceptions<b id="nmanual"></b></button>
+</div>
+<progress id="progress" aria-label="Assignments completed"></progress>
+<div class="bar"><input type="search" id="search" aria-label="Search machines" placeholder="Serial, customer, invoice or branch">
+<label><input type="checkbox" id="pending"> Incomplete only</label>
+<button id="clear">Clear filters</button><span id="shown" role="status"></span></div>
+<form id="form"><label>Test company <input type="number" min="1" id="co" required style="width:100px"></label><div id="grid" style="overflow:auto"></div><br>
+<div class="bar"><button id="previewOrders" class="primary">Preview orders</button><button type="button" id="csv">Download review CSV</button></div></form></section>
+<section id="result" hidden><small>03 &nbsp; / &nbsp; PREVIEW</small><h2 id="count"></h2><div id="orders"></div>
+<label><input type="checkbox" id="check"> I verified the invoice numbers, totals and customer assignments.</label>
+<button id="finish" class="primary" disabled>Finalize preview</button> <button id="download" hidden>Download review JSON</button><p id="note"></p></section>
+<section id="history" hidden><h2>Finalized previews</h2><p>Stored on this computer only. These entries do not confirm billing.</p><p>Finalized previews on this computer block repeat invoice numbers. No billing status is recorded.</p><input type="search" id="findInvoice" aria-label="Find invoice" placeholder="Find invoice"><div id="log"></div></section>
+<footer>Excel and PDF files are processed locally. Finalized history includes totals, machine counts, dates and branch decisions with supporting evidence.</footer></main>
+<script>
+const $=id=>document.getElementById(id), money=v=>Number(v).toLocaleString('en-US',{style:'currency',currency:'USD'});
+let matches={},lookupMode,lookupFile;let batch=[],sample=false,rows=[],orders;
+function table(id,headers,data){
+ const t=document.createElement('table'),h=t.createTHead().insertRow();
+ headers.forEach(s=>{let c=document.createElement('th');c.textContent=s;h.append(c)});
+ const b=t.createTBody();data.forEach(row=>{let r=b.insertRow();row.forEach(v=>r.insertCell().append(v))});$(id).replaceChildren(t)
+}
+function save(name,text,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function fail(msg){$('error').textContent=msg;window.scrollTo(0,0)}
+let decisions=Object.create(null);
+document.querySelectorAll('input[name=mode]').forEach(el=>el.onchange=()=>{$('dateBox').hidden=el.value!=='sql'});
+async function run(mode){
+ const f=new FormData();if(sample)f.set('demo','yes');else batch.forEach(file=>f.append('files',file));
+ f.set('mode',lookupMode);if(sample)f.set('history_demo','yes');else if(lookupMode==='csv'&&lookupFile)f.set('lookup',lookupFile);
+ if(lookupMode==='sql')f.set('cutoff',$('cutoff').value);
+ if(mode)f.set('decisions',JSON.stringify(decisions));
+ if(mode){f.set('matches',JSON.stringify(matches));f.set('rows',JSON.stringify(rows));f.set('company',$('co').value)}
+ if(mode==='final'){f.set('final','yes');f.set('confirmed',$('check').checked?'yes':'no')}
+ $('error').textContent='';document.querySelector('main').inert=true;
+ try{
+ let r=await fetch('/review',{method:'POST',headers:{'X-Review':'{{token}}'},body:f});
+ if(r.status===413)throw Error('Batch exceeds 24 MB.');
+ if(!r.headers.get('content-type')?.includes('json'))throw Error('Review failed. Check the files or restart the app.');
+ let d=await r.json();if(!r.ok)throw Error(d.error);
+ if(!mode){
+ matches=d.matches;rows=d.rows;$('start').hidden=true;$('assign').hidden=$('invoices').hidden=$('reset').hidden=false;
+ $('stats').textContent=(sample?'Sample · ':'')+rows.length+' machines · '+money(d.summary.reduce((a,r)=>a+Math.round(r[1]*100),0)/100);
+ table('summary',['Invoice','Amount','Machines','PDF check','Old serials used'],d.summary.map(([n,t,c,p,s])=>[n,money(t),c,p,s]));
+ $('co').readOnly=sample||(lookupMode==='sql'&&!!$('cutoff').value);
+ $('co').value=$('co').readOnly?'1':'';
+ $('source').textContent=sample?'Demo only. Check DEMO03’s previous fee, then approve the suggested branch or enter a different assignment.':({csv:'Source • '+(lookupFile?.name||''),sql:'Source • billing database (read only)',manual:'Manual review • no lookup'})[lookupMode];
+ if(!sample&&lookupMode==='sql'&&$('cutoff').value)$('source').textContent+=' | Prior 183 days through '+$('cutoff').value+' | Current snapshot checked against fees and movements.';
+ renderRows();
+ }else if(mode==='preview'){
+ orders=d.orders;$('result').hidden=false;$('orders').replaceChildren();$('count').textContent=Object.keys(orders).length+' proposed order(s)';
+ for(let o of Object.values(orders)){let el=document.createElement('details'), title=document.createElement('summary'),pre=document.createElement('pre');
+ title.textContent='Customer '+o.CustomerNumber+' · Ship-to '+o.ShipToNumber+' · '+o.lines.length+' line(s) · GL cost '+money(o.lines.reduce((a,l)=>a+Math.round(l.GLCost*100),0)/100)+' · OE cost '+(o.lines.reduce((a,l)=>a+Math.round(l.OECost*10000),0)/10000).toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:4});
+ const meta=document.createElement('p'),lines=document.createElement('div'),raw=document.createElement('details'),label=document.createElement('summary');
+ meta.textContent='Company '+o.Company+' · Warehouse '+(o.Warehouse||'Default')+' · FOB '+(o.FOBCode||'Default')+' · PO '+(o.CustomerPO||'None');
+ label.textContent='View proposed JSON';pre.textContent=JSON.stringify(o,null,2);raw.append(label,pre);
+ lines.id='lines-'+$('orders').childElementCount;
+ el.append(title,meta,lines,raw);$('orders').append(el);
+ table(lines.id,['Invoice','Serial','Item','Qty','GL cost','OE cost'],o.lines.map(l=>[
+ l.Comments[0].Text2.replace(/^INV /,''),l.Comments[0].Text1.replace(/^SN /,''),l.ItemNumber,String(l.QuantityOrdered),money(l.GLCost),'$'+l.OECost]))}
+ $('check').checked=false;$('finish').disabled=true;
+ $('result').scrollIntoView();
+ }else{
+ $('form').inert=true;$('finish').hidden=true;$('check').disabled=true;$('download').hidden=false;
+ $('note').textContent=sample?'Sample complete. No history saved.':'Preview saved to local history. No orders sent.';
+ }
+ }catch(e){fail(e.message)}finally{document.querySelector('main').inert=false}
+}
+let filter='all';
+const labels={automatic:'Automatic',suggested:'Suggested',manual:'Manual exception'};
+function kind(r){
+ const m=matches[r.serial];
+ return m.customer?'automatic':m.history?.branch?'suggested':'manual';
+}
+function incomplete(r){
+ return !r.customer.trim()||!r.ship_to.trim()||!!(matches[r.serial].history&&!decisions[r.serial]);
+}
+function updateCount(){
+ const total=rows.length, left=rows.filter(incomplete).length;
+ for(const key of Object.keys(labels))$('n'+key).textContent=rows.filter(r=>kind(r)===key).length;
+ $('nall').textContent=total;
+ $('matchCount').textContent=(total-left)+' of '+total+' assigned · '+left+' incomplete';
+ $('progress').max=total||1;$('progress').value=total-left;
+ $('previewOrders').disabled=left>0;
+}
+function renderRows(){
+ updateCount();
+ const query=$('search').value.trim().toLowerCase().replace(/^branch +/,'');
+ const visible=rows.filter(r=>{
+   const m=matches[r.serial],h=m.history||{};
+   if(filter!=='all'&&filter!==kind(r)||$('pending').checked&&!incomplete(r))return false;
+   if(/^branch +/i.test($('search').value.trim())&&query)return [r.warehouse,h.branch,...m.options].some(v=>String(v||'').toLowerCase().replace(/^branch +/,'')===query);
+   const values=[r.invoice,r.serial,r.customer,r.warehouse,h.customer,h.branch,...m.options,...m.items];
+   return !query||values.some(v=>String(v||'').toLowerCase().includes(query));
+ });
+ $('shown').textContent=visible.length+' of '+rows.length+' shown';
+ let data=visible.map(row=>{
+ let m=matches[row.serial], reason=document.createElement('div');
+ const tag=document.createElement('span');tag.dataset.kind=kind(row);tag.className='tag';
+ tag.textContent=labels[kind(row)]+(decisions[row.serial]==='accept'?' · Approved':decisions[row.serial]==='manual'?' · Manual entry':'');
+ reason.append(tag,document.createTextNode(m.reason));
+ if(!m.customer){
+ let info=document.createElement('div');info.style.color='#81551b';info.style.whiteSpace='normal';
+ info.textContent=[...m.items,...m.options].join(' / ');reason.append(info)}
+ if(m.history){
+ const h=m.history,box=document.createElement('div');box.style.cssText='white-space:normal;min-width:245px;max-width:330px;background:var(--tint);padding:10px;border-radius:8px';
+ box.dataset.kind=kind(row);const text=document.createElement('strong');text.textContent=h.message;box.append(text);
+ if(h.events.length){
+ const detail=document.createElement('details'),label=document.createElement('summary');
+ label.textContent='View billing and movement evidence';detail.append(label);
+ h.events.forEach(event=>{let d=document.createElement('div');d.textContent=event;detail.append(d)});box.append(detail)}
+ function choose(action,title){
+ const b=document.createElement('button');b.type='button';b.textContent=title;
+ b.style.cssText='padding:5px 8px;margin:5px 4px 0 0;font-size:13px';
+ if(decisions[row.serial]===action){b.className='primary';b.disabled=true}
+ b.onclick=()=>{
+ decisions[row.serial]=action;
+ const accept=action==='accept';
+ Object.assign(row,{customer:accept?h.customer:'',ship_to:accept?h.ship_to:'',warehouse:accept?h.branch:''});
+ $('result').hidden=true;$('check').checked=false;$('finish').disabled=true;renderRows()};
+ box.append(b)}
+ if(h.branch)choose('accept',decisions[row.serial]==='accept'?'Approved':'Approve '+h.customer+'/'+h.ship_to);
+ choose('manual','Enter manually');reason.append(box)}
+ return [row.invoice,row.serial,money(row.amount),reason,...['customer','ship_to','warehouse','fob','customer_po'].map(k=>{
+ if(m.history&&decisions[row.serial]!=='manual'&&['customer','ship_to','warehouse'].includes(k))return row[k]||'—';
+ if(m.customer)return row[k]|| (k==='customer_po'?'—':'Default');
+ let input=document.createElement('input');input.required=['customer','ship_to'].includes(k);input.value=row[k];
+ input.setAttribute('aria-label',row.serial+' '+k);input.oninput=()=>{row[k]=input.value;updateCount()};
+ input.onfocusout=e=>{
+   if($('pending').checked&&!incomplete(row)&&!input.closest('tr')?.contains(e.relatedTarget)){
+     setTimeout(renderRows,0);
+   }
+ };return input})]});
+ if(data.length)table('grid',['Invoice','Serial','Amount','Lookup','Customer','Ship-to','Warehouse','FOB','Customer PO'],data);
+ else $('grid').textContent='No machines match these filters. Clear filters to show the full batch.';
+}
+function selectFilter(key){
+ filter=key;
+ document.querySelectorAll('#tiles button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kind===key)));
+ renderRows();
+}
+document.querySelectorAll('#tiles button').forEach(b=>b.onclick=()=>selectFilter(b.dataset.kind));
+$('search').oninput=renderRows;
+$('pending').onchange=renderRows;
+$('clear').onclick=()=>{$('search').value='';$('pending').checked=false;selectFilter('all')};
+
+$('lookup').onchange=()=>{$('dateBox').hidden=true;document.querySelector('input[value="csv"]').checked=true};
+$('reset').onclick=()=>location.reload();$('demo').onclick=()=>{sample=true;lookupMode='manual';run()};
+$('pick').onclick=()=>$('files').click();function loadFiles(list){batch=Array.from(list);sample=false;lookupMode=document.querySelector('input[name=mode]:checked').value;lookupFile=$('lookup').files[0];run()}
+$('files').onchange=e=>loadFiles(e.target.files);$('drop').ondragover=e=>{e.preventDefault();$('drop').className='over'};$('drop').ondragleave=()=>$('drop').className='';
+$('drop').ondrop=e=>{e.preventDefault();$('drop').className='';loadFiles(e.dataTransfer.files)};
+$('form').oninput=()=>{$('result').hidden=true;$('check').checked=false;$('finish').disabled=true};
+$('form').onsubmit=e=>{e.preventDefault();run('preview')};
+$('check').onchange=()=>$('finish').disabled=!$('check').checked;$('finish').onclick=()=>run('final');
+$('download').onclick=()=>save('ranpak-preview.json',JSON.stringify(orders,null,2),'application/json');
+$('csv').onclick=()=>{let keys=['invoice','serial','amount','customer','ship_to','warehouse','fob','customer_po'];let quote=v=>'"'+(/^\s*[=+@-]/.test(v)?"'":"")+v.replaceAll('"','""')+'"';save('review.csv',[keys.join(','),...rows.map(r=>keys.map(k=>quote(r[k])).join(','))].join('\r\n'),'text/csv')};
+$('past').onclick=async()=>{let log=await(await fetch('/history')).json();$('history').hidden=false;table('log',['Invoice','Total','Machines','Reviewed'],log.map(([n,t,c,d])=>[n,money(t),c,d.replace('T',' ')]));$('findInvoice').value='';$('findInvoice').oninput=()=>{$('log').querySelectorAll('tbody tr').forEach(r=>r.hidden=!r.cells[0].textContent.includes($('findInvoice').value.trim()))};if(!log.length)$('log').textContent='No finalized previews yet.';$('history').scrollIntoView()};
+</script></html>
