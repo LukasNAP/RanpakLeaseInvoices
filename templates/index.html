@@ -22,6 +22,10 @@ progress{width:100%;accent-color:#007464;height:12px}
 #orders p{margin:10px 0}
 #history input{margin-bottom:12px}
 @media(max-width:640px){section{padding:14px}nav{height:auto;padding:12px 0}h1{font-size:26px}#drop{padding:20px 8px}}
+.evidence{display:grid;grid-template-columns:1fr auto;gap:5px 10px;font-size:14px;margin:10px 0}
+.evidence dt{color:#435563}
+.evidence dd{font-weight:600;margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.verify{color:#73440a;border-top:1px solid #e6cf9f;padding-top:8px;margin:8px 0;font-size:14px}
 </style>
 <header><nav><strong><b>▰</b>Ranpak</strong>Lease invoices<span>● Local preview</span><button id="past">History</button></nav></header>
 <main><div class="bar"><h1>Invoice review</h1><strong id="stats"></strong><button id="reset" hidden>New batch</button></div>
@@ -126,6 +130,31 @@ function updateCount(){
  $('progress').max=total||1;$('progress').value=total-left;
  $('previewOrders').disabled=left>0;
 }
+function showEvidence(box,h,action){
+ const heading=document.createElement('strong');
+ box.append(heading);
+ if(!h.branch||!h.summary){heading.textContent=h.message;return}
+ heading.textContent=action==='accept'?'Approved assignment':action==='manual'?'Prior billing for reference':'Verify suggested assignment';
+ const info=h.summary, list=document.createElement('dl');
+ list.className='evidence';
+ const formatDate=value=>value?new Date(value+'T00:00:00Z').toLocaleDateString('en-US',
+   {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}):'None found';
+ for(const [name,value] of [
+   ['Customer',h.customer],['Ship-to',h.ship_to],['Warehouse',h.branch],
+   ['Prior billing dates',info.billing_dates],['Last billed',formatDate(info.last_billed)],
+   ['Last movement',formatDate(info.last_movement)]
+ ]){
+   const label=document.createElement('dt'), field=document.createElement('dd');
+   label.textContent=name;field.textContent=value;list.append(label,field);
+ }
+ const note=document.createElement('div');
+ note.className='verify';
+ note.textContent=(info.open_order?'An open order matches, but the earlier warehouse is unclear.':
+   'No current open order was found.')+' Confirm who was responsible for this machine during the billing period.';
+ const period=document.createElement('div');
+ period.textContent='Billing history covers 183 days through '+formatDate(h.cutoff)+'.';
+ box.append(list,period,note);
+}
 function renderRows(){
  updateCount();
  const query=$('search').value.trim().toLowerCase().replace(/^branch +/,'');
@@ -147,7 +176,7 @@ function renderRows(){
  info.textContent=[...m.items,...m.options].join(' / ');reason.append(info)}
  if(m.history){
  const h=m.history,box=document.createElement('div');box.style.cssText='white-space:normal;min-width:245px;max-width:330px;background:var(--tint);padding:10px;border-radius:8px';
- box.dataset.kind=kind(row);const text=document.createElement('strong');text.textContent=h.message;box.append(text);
+ box.dataset.kind=kind(row);showEvidence(box,h,decisions[row.serial]);
  if(h.events.length){
  const detail=document.createElement('details'),label=document.createElement('summary');
  label.textContent='View billing and movement evidence';detail.append(label);
