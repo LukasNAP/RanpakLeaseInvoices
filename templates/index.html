@@ -29,7 +29,7 @@ progress{width:100%;accent-color:#007464;height:12px}
 </style>
 <header><nav><strong><b>▰</b>Ranpak</strong>Lease invoices<span>● Local preview</span><button id="past">History</button></nav></header>
 <main><div class="bar"><h1>Invoice review</h1><strong id="stats"></strong><button id="reset" hidden>New batch</button></div>
-<p>Local preview only. Verify costs, selling price and overrides before use. No orders are sent.</p>
+<p>Local preview only. Verify costs and overrides before use. No orders are sent.</p>
 {% if warning %}<div role="alert" style="background:#fff1d9;color:#793e04;padding:14px;border-radius:8px">{{warning}} Close the server and use Start-Ranpak.bat to restore verification.</div>{% endif %}
 <div id="error" role="alert"></div>
 <section id="start"><h2>Customer lookup</h2>
@@ -55,7 +55,7 @@ progress{width:100%;accent-color:#007464;height:12px}
 <button id="clear">Clear filters</button><span id="shown" role="status"></span></div>
 <form id="form"><label>Test company <input type="number" min="1" id="co" required style="width:100px"></label><div id="grid" style="overflow:auto"></div><br>
 <div class="bar"><button id="previewOrders" class="primary">Preview orders</button><button type="button" id="csv">Download review CSV</button></div></form></section>
-<section id="result" hidden><small>03 &nbsp; / &nbsp; PREVIEW</small><h2 id="count"></h2><div id="orders"></div>
+<section id="result" hidden><small>03 &nbsp; / &nbsp; PREVIEW</small><h2 id="count"></h2><p><strong>Customer pricing</strong> · This preview leaves selling prices unset. A customer contract may set a charge. GL and OE amounts show costs only.</p><div id="orders"></div>
 <label><input type="checkbox" id="check"> I verified the invoice numbers, totals and customer assignments.</label>
 <button id="finish" class="primary" disabled>Finalize preview</button> <button id="download" hidden>Download review JSON</button><p id="note"></p></section>
 <section id="history" hidden><h2>Finalized previews</h2><p>Stored on this computer only. These entries do not confirm billing.</p><p>Finalized previews on this computer block repeat invoice numbers. No billing status is recorded.</p><input type="search" id="findInvoice" aria-label="Find invoice" placeholder="Find invoice"><div id="log"></div></section>
